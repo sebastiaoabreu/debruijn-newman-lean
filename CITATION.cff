@@ -3,6 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "The de Bruijn–Newman constant in Lean 4"
 version: 1.1.0
 doi: 10.5281/zenodo.24877802
+repository-code: "https://github.com/sebastiaoabreu/debruijn-newman-lean"
 license: Apache-2.0
 authors:
   - family-names: "Cavalcante"

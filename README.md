@@ -1,5 +1,8 @@
 # The de Bruijn–Newman constant in Lean 4
 
+[![Lean Action CI](https://github.com/sebastiaoabreu/debruijn-newman-lean/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/sebastiaoabreu/debruijn-newman-lean/actions/workflows/lean_action_ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24877802.svg)](https://doi.org/10.5281/zenodo.24877802)
+
 **Author:** Sebastião de Abreu Cavalcante, Independent Researcher
 (ORCID [0009-0005-1879-7016](https://orcid.org/0009-0005-1879-7016))
 
