@@ -1,0 +1,76 @@
+# Draft project card for Lean Pool (LeanPool/projects/<slug>.yaml).
+# The commit below is identical, file by file, to the package of version 1.1.0 on Zenodo.
+# The maintainers may change entry_module and the other fields when they import the project.
+slug: de-bruijn-newman-constant
+title: The de Bruijn–Newman constant
+summary: >
+  Formalizes the two results that determine the de Bruijn–Newman constant Λ, for the family
+  H_t(z) = ∫₀^∞ e^{tu²} Φ(u) cos(zu) du in the normalization of Polymath 15 and Rodgers–Tao.
+  The classical equivalence of Riemann, Pólya and de Bruijn shows that Mathlib's
+  RiemannHypothesis holds if and only if H_t has only real zeros for every t > 0. Newman's
+  conjecture Λ ≥ 0, proved by Rodgers and Tao, is formalized along Dobner's proof: for every
+  t < 0, H_t has a nonreal zero. Under RiemannHypothesis it follows that H_t has only real
+  zeros exactly when t ≥ 0, and that Λ = 0. The development includes Riemann's identity
+  H_0(z) = ξ((1 + iz)/2)/8, Hurwitz's and Laguerre's theorems, de Bruijn's theorem, the series
+  expansion of the digamma function, and Bohr's almost periodicity of a deformed Dirichlet
+  series; the Hadamard factorization is taken from PrimeNumberTheoremAnd.
+branch: analytic number theory
+entry_module: LeanPool.DeBruijnNewman
+authors:
+- Sebastião de Abreu Cavalcante
+source:
+  title: The de Bruijn–Newman constant in Lean
+  authors:
+  - Sebastião de Abreu Cavalcante
+  doi: 10.5281/zenodo.24901189
+  url: https://github.com/sebastiaoabreu/debruijn-newman-lean/tree/e3fef8a14be7eaaf42c9c0068633979184366f7a
+  github_repo: sebastiaoabreu/debruijn-newman-lean
+  commit: e3fef8a14be7eaaf42c9c0068633979184366f7a
+  mathematical_source: >-
+    N. G. de Bruijn, The roots of trigonometric integrals, Duke Math. J. 17 (1950), 197–226;
+    B. Rodgers and T. Tao, The de Bruijn–Newman constant is non-negative, Forum Math. Pi 8
+    (2020), e6; A. Dobner, A proof of Newman's conjecture for the extended Selberg class,
+    Acta Arith. 201 (2021), 29–62, arXiv:2005.05142.
+  earlier_formalization_url: https://doi.org/10.5281/zenodo.23287832
+  earlier_formalization_note: >-
+    P. W. Murphy formalized Newman's conjecture in Lean 4, also along Dobner's proof, in the
+    Arda project (Zenodo, October 2026); according to that work, de Bruijn's theorem had been
+    formalized in Arda in September 2026. The author learned of it after releasing version
+    1.0.0 of this development (December 5, 2026); the two developments are independent.
+  third_party_url: https://github.com/AlexKontorovich/PrimeNumberTheoremAnd
+  third_party_commit: e9906138410f8f76ca66b9bc252d0993f3ee348c
+  third_party_license: Apache-2.0
+license: Apache-2.0
+status: verified
+provenance: AI
+provenance_note: >-
+  The Lean code was written with Claude (Anthropic) under the direction of the author, who
+  proposed and directed the project; the port to Lean 4.36.0 was also done with Claude. The
+  repository README and the accompanying note disclose this.
+main_declarations:
+- DBN.newman_conjecture
+- DBN.riemannHypothesis_iff
+- DBN.onlyRealZeros_H_iff
+- DBN.deBruijnNewmanConstant_eq_zero
+main_results:
+- declaration: DBN.newman_conjecture
+  informal: For every t < 0 the function H_t has a zero that is not real, so Λ ≥ 0
+    (Newman's conjecture, proved by Rodgers and Tao).
+- declaration: DBN.riemannHypothesis_iff
+  informal: Mathlib's RiemannHypothesis holds if and only if H_t has only real zeros for
+    every t > 0; that is, the Riemann hypothesis is equivalent to Λ ≤ 0.
+- declaration: DBN.onlyRealZeros_H_iff
+  informal: Assuming RiemannHypothesis, H_t has only real zeros if and only if t ≥ 0.
+- declaration: DBN.deBruijnNewmanConstant_eq_zero
+  informal: Assuming RiemannHypothesis, the de Bruijn–Newman constant, defined as the
+    infimum of the t for which H_t has only real zeros, equals 0.
+tags:
+- number-theory
+- analytic-number-theory
+- riemann-hypothesis
+- entire-functions
+- de-bruijn-newman-constant
+msc:
+- 11M26
+- 30C15
+- 30D15
