@@ -7,9 +7,6 @@ module
 
 public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.Complex.SqrtDeriv
-public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
-public import Mathlib.Tactic.Lemma
 
 /-!
 # Even entire functions as functions of `z²`

@@ -38,9 +38,11 @@ From the root of this repository:
    ```
 
 The last command prints the statements and the axioms of the two theorems and of
-`GRH.riemannHypothesis`. On December 6, 2026, the build took about three and a half hours on a
-machine with two cores, and all three depended only on `propext`, `Classical.choice`, and
-`Quot.sound`; the output is in `output.txt`.
+`GRH.riemannHypothesis`. On December 6, 2026, with version 1.1.0 of this repository, the build
+took about three and a half hours on a Linux machine with two cores, and all three depended only
+on `propext`, `Classical.choice`, and `Quot.sound`; the output is in `output.txt`. On December 7,
+2026, the check was repeated with version 1.2.0, reusing the compiled files of the Lean Pool
+project; the output was the same.
 
 Alpöge's original library (about 17 million lines of Lean, on Mathlib commit `0df444a3`) was not
 compiled here.

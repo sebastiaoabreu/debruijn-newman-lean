@@ -10,6 +10,7 @@ public import Dbn.Basic
 public import Dbn.Xi
 public import Dbn.Hurwitz
 public import Dbn.Laguerre
+public import Dbn.RealRootedLimit
 public import Dbn.Kernel
 public import Dbn.KernelIBP
 public import Dbn.PhiDecay

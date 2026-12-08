@@ -35,23 +35,28 @@ lemma summable_pow_four_exp_neg_pi :
 /-- The constant in the bound for `Φ`. -/
 def ΦC : ℝ := 2 * Real.pi ^ 2 * ∑' n : ℕ, ((n : ℝ) + 1) ^ 4 * Real.exp (-Real.pi * n)
 
+/-- The comparison `e^{−π(n+1)²e^{4u}} ≤ e^{−πe^{4u}} e^{−πn}` for `u ≥ 0`, used in the bounds
+for `Φ` and for `q`, `q'`, and `q''`. -/
+lemma exp_neg_pi_mul_sq_mul_exp_le {u : ℝ} (hu : 0 ≤ u) (n : ℕ) :
+    Real.exp (-Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u)) ≤
+      Real.exp (-Real.pi * Real.exp (4 * u)) * Real.exp (-Real.pi * n) := by
+  rw [← Real.exp_add]
+  apply Real.exp_le_exp.mpr
+  have he : (1 : ℝ) ≤ Real.exp (4 * u) := Real.one_le_exp (by linarith)
+  have hn : (0 : ℝ) ≤ n := n.cast_nonneg
+  have hpi : 0 < Real.pi := Real.pi_pos
+  have key : Real.exp (4 * u) + n ≤ ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u) := by
+    have h1 : 0 ≤ (2 * (n : ℝ) + (n : ℝ) ^ 2) * (Real.exp (4 * u) - 1) :=
+      mul_nonneg (by positivity) (by linarith)
+    nlinarith
+  nlinarith
+
 lemma φterm_le {u : ℝ} (hu : 0 ≤ u) (n : ℕ) :
     φterm u n ≤ 2 * Real.pi ^ 2 * Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u)) *
       (((n : ℝ) + 1) ^ 4 * Real.exp (-Real.pi * n)) := by
   unfold φterm
   have hB : 0 ≤ 3 * Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (5 * u) := by positivity
-  have hE : Real.exp (-Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u)) ≤
-      Real.exp (-Real.pi * Real.exp (4 * u)) * Real.exp (-Real.pi * n) := by
-    rw [← Real.exp_add]
-    apply Real.exp_le_exp.mpr
-    have he : (1 : ℝ) ≤ Real.exp (4 * u) := Real.one_le_exp (by linarith)
-    have hn : (0 : ℝ) ≤ n := n.cast_nonneg
-    have hpi : 0 < Real.pi := Real.pi_pos
-    have key : Real.exp (4 * u) + n ≤ ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u) := by
-      have h1 : 0 ≤ (2 * (n : ℝ) + (n : ℝ) ^ 2) * (Real.exp (4 * u) - 1) :=
-        mul_nonneg (by positivity) (by linarith)
-      nlinarith
-    nlinarith
+  have hE := exp_neg_pi_mul_sq_mul_exp_le hu n
   calc (2 * Real.pi ^ 2 * ((n : ℝ) + 1) ^ 4 * Real.exp (9 * u)
         - 3 * Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (5 * u))
         * Real.exp (-Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u))
@@ -149,31 +154,59 @@ lemma integrableOn_exp_poly_sub_doubleExp (A B : ℝ) :
     have := hC u (le_of_lt hu)
     linarith
 
-/-- **Admissibility** of `e^{b u²} Φ(u)`, for every real `b`. -/
-theorem admissible_expSq_Φ (b : ℝ) : Admissible (fun u ↦ Real.exp (b * u ^ 2) * Φ u) := by
-  refine ⟨(Real.continuous_exp.measurable.comp
-    (measurable_const.mul (measurable_id.pow_const 2))).mul measurable_Φ, fun R ↦ ?_⟩
-  refine ((integrableOn_exp_poly_sub_doubleExp b (9 + R)).const_mul ΦC).mono' ?_ ?_
-  · exact ((((Real.continuous_exp.measurable.comp (measurable_const.mul
-      (measurable_id.pow_const 2))).mul measurable_Φ).abs).mul
-      (Real.continuous_exp.measurable.comp
-        (measurable_const.mul measurable_id))).aestronglyMeasurable
+/-- **Admissibility from a bound:** a measurable kernel with
+`|K(u)| ≤ C e^{b u²} e^{9u} e^{−π e^{4u}}` on `(0, ∞)` is admissible. -/
+lemma admissible_of_le_doubleExp {K : ℝ → ℝ} (hK : Measurable K) (b C : ℝ)
+    (h : ∀ u, 0 < u → |K u| ≤
+      C * (Real.exp (b * u ^ 2) * (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u))))) :
+    Admissible K := by
+  refine ⟨hK, fun R ↦ ?_⟩
+  refine ((integrableOn_exp_poly_sub_doubleExp b (9 + R)).const_mul C).mono' ?_ ?_
+  · exact (hK.abs.mul (Real.continuous_exp.measurable.comp
+      (measurable_const.mul measurable_id))).aestronglyMeasurable
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-    have hu0 : 0 ≤ u := le_of_lt hu
-    have hΦ := Φ_pos hu0
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity),
-      abs_of_pos (mul_pos (Real.exp_pos _) hΦ)]
-    calc Real.exp (b * u ^ 2) * Φ u * Real.exp (R * u)
-        ≤ Real.exp (b * u ^ 2) * (ΦC * Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u)))
-          * Real.exp (R * u) := by gcongr; exact Φ_le hu0
-      _ = ΦC * Real.exp (b * u ^ 2 + (9 + R) * u - Real.pi * Real.exp (4 * u)) := by
+    rw [Real.norm_eq_abs, abs_mul, abs_abs, abs_of_pos (Real.exp_pos _)]
+    calc |K u| * Real.exp (R * u)
+        ≤ C * (Real.exp (b * u ^ 2) * (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u))))
+          * Real.exp (R * u) := by gcongr; exact h u hu
+      _ = C * Real.exp (b * u ^ 2 + (9 + R) * u - Real.pi * Real.exp (4 * u)) := by
           rw [show b * u ^ 2 + (9 + R) * u - Real.pi * Real.exp (4 * u)
               = b * u ^ 2 + 9 * u + (-Real.pi * Real.exp (4 * u)) + R * u by ring,
             Real.exp_add, Real.exp_add, Real.exp_add]
           ring
 
-/-- `H_t` is the cosine transform of the kernel `e^{t u²} Φ(u)`. -/
+/-- Kernels with doubly exponential decay are admissible (the case `b = 0`). -/
+lemma admissible_of_doubleExp_bound {K : ℝ → ℝ} (hK : Measurable K) (C : ℝ)
+    (h : ∀ u, 0 < u → |K u| ≤ C * (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u)))) :
+    Admissible K :=
+  admissible_of_le_doubleExp hK 0 C fun u hu ↦ by
+    simpa only [zero_mul, Real.exp_zero, one_mul] using h u hu
+
+/-- **Admissibility** of `e^{b u²} Φ(u)`, for every real `b`. -/
+theorem admissible_expSq_Φ (b : ℝ) : Admissible (fun u ↦ Real.exp (b * u ^ 2) * Φ u) := by
+  refine admissible_of_le_doubleExp ((Real.continuous_exp.measurable.comp
+    (measurable_const.mul (measurable_id.pow_const 2))).mul measurable_Φ) b ΦC fun u hu ↦ ?_
+  have hu0 : 0 ≤ u := le_of_lt hu
+  rw [abs_of_pos (mul_pos (Real.exp_pos _) (Φ_pos hu0))]
+  calc Real.exp (b * u ^ 2) * Φ u
+      ≤ Real.exp (b * u ^ 2) *
+          (ΦC * Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u))) := by
+        gcongr; exact Φ_le hu0
+    _ = ΦC * (Real.exp (b * u ^ 2) *
+          (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u)))) := by ring
+
+/-- `H_t` is the cosine transform of the kernel `e^{t u²} Φ(u)`. `Dbn.Defs` writes `H` out in
+full, so that the definitions in the main statements can be read without unfolding `cosT`; the
+equality holds by `rfl`, so the two forms cannot drift apart. -/
 lemma H_eq_cosT (t : ℝ) : H t = cosT (fun u ↦ Real.exp (t * u ^ 2) * Φ u) := rfl
+
+/-- The integrand in the definition of `H` in `Dbn.Defs` is integrable on `(0, ∞)` for all `t`
+and `z`. So `H t z` is its integral, not the value `0` that the Bochner integral takes on a
+function that is not integrable. -/
+theorem integrableOn_H_integrand (t : ℝ) (z : ℂ) :
+    IntegrableOn (fun u : ℝ ↦ ((Real.exp (t * u ^ 2) * Φ u : ℝ) : ℂ) * Complex.cos (z * u))
+      (Ioi 0) :=
+  integrableOn_cos_kernel (admissible_expSq_Φ t) z
 
 /-- **A1.** `H_t` is entire. -/
 theorem differentiable_H (t : ℝ) : Differentiable ℂ (H t) := by
@@ -190,5 +223,8 @@ lemma H_zero_ne_zero (t : ℝ) : H t 0 ≠ 0 := by
   have := (H_zero_pos t).1
   rw [h, zero_re] at this
   exact lt_irrefl 0 this
+
+/-- `H_t` is not identically zero. -/
+lemma H_ne_zero (t : ℝ) : H t ≠ 0 := fun h ↦ H_zero_ne_zero t (congrFun h 0)
 
 end DBN

@@ -106,7 +106,7 @@ theorem tendstoLocallyUniformly_H_inv_succ :
     fun s ↦ (admissible_expSq_Φ s).1
   simp only [H_eq_cosT]
   refine tendstoLocallyUniformly_cosT (admissible_expSq_Φ 1) (fun n ↦ hm _) (hm 0)
-    (fun n u hu ↦ hle _ u (by positivity) ?_ hu) (fun u hu ↦ hle 0 u le_rfl zero_le_one hu) ?_
+    (fun n u hu ↦ hle _ u (by positivity) ?_ hu) ?_
   · rw [div_le_one (by positivity)]
     linarith [n.cast_nonneg (α := ℝ)]
   · intro u _
@@ -165,6 +165,6 @@ theorem riemannHypothesis_iff : RiemannHypothesis ↔ ∀ t : ℝ, 0 < t → Onl
   · intro h
     apply riemannHypothesis_of_onlyRealZeros_H_zero
     exact onlyRealZeros_of_tendstoLocallyUniformly (fun n ↦ differentiable_H _)
-      (fun n ↦ h _ (by positivity)) tendstoLocallyUniformly_H_inv_succ (H_zero_ne_zero 0)
+      (fun n ↦ h _ (by positivity)) tendstoLocallyUniformly_H_inv_succ (H_ne_zero 0)
 
 end DBN

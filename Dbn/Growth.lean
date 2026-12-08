@@ -6,7 +6,8 @@ Authors: Sebastião de Abreu Cavalcante
 module
 
 public import Dbn.EvenSqrt
-public import Dbn.DeBruijn
+public import Dbn.PhiDecay
+public import Dbn.RealRootedLimit
 
 /-!
 # Growth of `H_0` and the function `G(w) = H_0(√w)`

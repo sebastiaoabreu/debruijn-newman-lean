@@ -309,21 +309,9 @@ lemma abs_gT_all_le {u : ℝ} (hu : 0 ≤ u) (n : ℕ) :
   -- `gT n u ≤ e^u e^{−πE} e^{−πn}`
   have hG : 0 < gT n u := by unfold gT; positivity
   have hG' : gT n u ≤ Real.exp u * (Real.exp (-Real.pi * E) * Real.exp (-Real.pi * n)) := by
-    have key : E + n ≤ m * E := by
-      have h1 : 0 ≤ (2 * (n : ℝ) + (n : ℝ) ^ 2) * (E - 1) :=
-        mul_nonneg (by positivity) (by linarith)
-      rw [hm_def]
-      nlinarith
-    have hexp : Real.exp (-Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u)) ≤
-        Real.exp (-Real.pi * E) * Real.exp (-Real.pi * n) := by
-      rw [← Real.exp_add]
-      apply Real.exp_le_exp.mpr
-      have : -Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u) = -Real.pi * (m * E) := by
-        rw [hm_def, hE_def]; ring
-      rw [this]
-      nlinarith
     unfold gT
-    exact mul_le_mul_of_nonneg_left hexp (Real.exp_pos u).le
+    rw [hE_def]
+    exact mul_le_mul_of_nonneg_left (exp_neg_pi_mul_sq_mul_exp_le hu n) (Real.exp_pos u).le
   have hE2 : E ^ 2 * Real.exp u = Real.exp (9 * u) := by
     rw [hE_def, ← Real.exp_nat_mul, ← Real.exp_add]
     push_cast
@@ -375,25 +363,6 @@ lemma abs_tsum_le_qC {f : ℕ → ℝ} {u : ℝ} (hf : Summable f)
           (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u))) :=
         hf.norm.tsum_le_tsum (fun n ↦ by rw [Real.norm_eq_abs]; exact hle n) hs
     _ = _ := by rw [tsum_mul_right, tsum_mul_left, qC]
-
-/-- Kernels with doubly exponential decay are admissible. -/
-lemma admissible_of_doubleExp_bound {K : ℝ → ℝ} (hK : Measurable K) (C : ℝ)
-    (h : ∀ u, 0 < u → |K u| ≤ C * (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u)))) :
-    Admissible K := by
-  refine ⟨hK, fun R ↦ ?_⟩
-  refine ((integrableOn_exp_poly_sub_doubleExp 0 (9 + R)).const_mul C).mono' ?_ ?_
-  · exact (hK.abs.mul (Real.continuous_exp.measurable.comp
-      (measurable_const.mul measurable_id))).aestronglyMeasurable
-  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-    rw [Real.norm_eq_abs, abs_mul, abs_abs, abs_of_pos (Real.exp_pos _)]
-    calc |K u| * Real.exp (R * u)
-        ≤ C * (Real.exp (9 * u) * Real.exp (-Real.pi * Real.exp (4 * u))) * Real.exp (R * u) := by
-          gcongr; exact h u hu
-      _ = C * Real.exp (0 * u ^ 2 + (9 + R) * u - Real.pi * Real.exp (4 * u)) := by
-          rw [show (0 : ℝ) * u ^ 2 + (9 + R) * u - Real.pi * Real.exp (4 * u)
-              = 9 * u + (-Real.pi * Real.exp (4 * u)) + R * u by ring,
-            Real.exp_add, Real.exp_add]
-          ring
 
 lemma continuous_q : Continuous q := continuous_iff_continuousAt.mpr fun u ↦
   (hasDerivAt_q u).continuousAt

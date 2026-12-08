@@ -16,6 +16,7 @@ of the theorems below depends only on the three standard axioms of Lean (`propex
 | Theorem | Statement | Hypothesis |
 |---|---|---|
 | `DBN.riemannHypothesis_iff` | RH ⟺ (for every t > 0, H_t has only real zeros) | none |
+| `DBN.newman_conjecture_infinite` | for every t < 0, H_t has infinitely many nonreal zeros | none |
 | `DBN.newman_conjecture` | for every t < 0, H_t has a nonreal zero (Λ ≥ 0) | none |
 | `DBN.onlyRealZeros_H_iff` | H_t has only real zeros ⟺ t ≥ 0 | RH |
 | `DBN.deBruijnNewmanConstant_eq_zero` | Λ = 0 | RH |
@@ -31,7 +32,7 @@ The central statement is `onlyRealZeros_H_iff`, and `deBruijnNewmanConstant_eq_z
 corollary. The former does not depend on Lean's convention that the infimum (`sInf`) of a set
 that is empty or unbounded below is 0.
 
-This version (1.1.0) uses Lean 4.36.0 and Mathlib v4.36.0, the versions used by
+This version (1.2.0) uses Lean 4.36.0 and Mathlib v4.36.0, the versions used by
 [Lean Pool](https://github.com/LeanPool/lean-pool), and the Lean module system.
 
 ## The definitions and the statements in Lean
@@ -63,13 +64,17 @@ def RiemannHypothesis : Prop :=
   ∀ (s : ℂ) (_ : riemannZeta s = 0) (_ : ¬∃ n : ℕ, s = -2 * (n + 1)) (_ : s ≠ 1), s.re = 1 / 2
 ```
 
-The four theorems are [`riemannHypothesis_iff`](Dbn/PartA.lean#L161),
-[`newman_conjecture`](Dbn/PartB.lean#L212),
+The main theorems are [`riemannHypothesis_iff`](Dbn/PartA.lean#L161),
+[`newman_conjecture_infinite`](Dbn/PartB.lean#L224),
+[`newman_conjecture`](Dbn/PartB.lean#L233),
 [`onlyRealZeros_H_iff`](Dbn/MainTheorem.lean#L34), and
 [`deBruijnNewmanConstant_eq_zero`](Dbn/MainTheorem.lean#L44):
 
 ```lean
 theorem riemannHypothesis_iff : RiemannHypothesis ↔ ∀ t : ℝ, 0 < t → OnlyRealZeros (H t)
+
+theorem newman_conjecture_infinite {t : ℝ} (ht : t < 0) :
+    {z : ℂ | H t z = 0 ∧ z.im ≠ 0}.Infinite
 
 theorem newman_conjecture {t : ℝ} (ht : t < 0) : ¬ OnlyRealZeros (H t)
 
@@ -83,10 +88,10 @@ theorem deBruijnNewmanConstant_eq_zero (hRH : RiemannHypothesis) :
 In Mathlib, `∑'` of a family that is not summable is 0, and so is the integral of a function that
 is not integrable; either convention could make a statement about Φ or H true for the wrong
 reason. The library proves that the series defining Φ converges absolutely
-([`summable_φterm`](Dbn/Basic.lean#L55)) and that the integrand of `H t z` is integrable for every
-t and z ([`admissible_expSq_Φ`](Dbn/PhiDecay.lean#L153) and
-[`integrableOn_cos_kernel`](Dbn/Kernel.lean#L203)). Section 2 of the note discusses these
-conventions.
+([`summable_Φ_series`](Dbn/Basic.lean#L99)) and that the integrand of `H t z` is integrable for
+every t and z ([`integrableOn_H_integrand`](Dbn/PhiDecay.lean#L206)). Both theorems are stated with
+the expressions of `Dbn/Defs.lean`, and `Verify.lean` prints them with their axioms. Section 2 of
+the note discusses these conventions.
 
 ## Relation to the formal proof of the Riemann hypothesis
 
@@ -100,7 +105,8 @@ Pool contains a compact edition of that proof, on Mathlib v4.36.0, in the projec
 `generalized-riemann-hypothesis` (theorem `GRH.riemannHypothesis : RiemannHypothesis`). On the
 same Mathlib version, the conditional theorems combine with such a proof, by a one-line proof,
 to give Λ = 0 unconditionally. This combination with the Lean Pool project was compiled on
-December 6, 2026 (about three and a half hours on a machine with two cores): the theorems
+December 6, 2026, with version 1.1.0 (about three and a half hours on a machine with two cores),
+and again on December 7, 2026, with version 1.2.0: the theorems
 `DBN.deBruijnNewmanConstant_eq_zero_unconditional` and `DBN.onlyRealZeros_H_iff_unconditional`
 depend only on the three standard axioms. The files and the instructions are in
 `extras/unconditional/`. Alpöge's original library was not compiled here.
@@ -126,21 +132,22 @@ lake build                # build Dbn/ and vendor/
 lake env lean Verify.lean
 ```
 
-`Verify.lean` prints the four statements, the definitions they use (`Φ`, `H`, `OnlyRealZeros`,
-`deBruijnNewmanConstant`, and `RiemannHypothesis`), and the axioms used by each theorem. With the
+`Verify.lean` prints the main statements, the definitions they use (`Φ`, `H`, `OnlyRealZeros`,
+`deBruijnNewmanConstant`, and `RiemannHypothesis`), the two theorems on summability and
+integrability, and the axioms used by each theorem. With the
 Mathlib cache in place, `lake build` takes about two minutes on a machine with two cores.
 Every warning is an error (`warningAsError`), and Mathlib's linters (`lake exe runLinter`,
 `lake exe lint-style`) report no problems. The continuous integration workflow
 (`.github/workflows/lean_action_ci.yml`) builds the library and runs `Verify.lean` on every push;
-it fails unless each of the four theorems depends exactly on `propext`, `Classical.choice`, and
-`Quot.sound`.
+it fails unless each of the seven theorems printed by `Verify.lean` depends exactly on `propext`,
+`Classical.choice`, and `Quot.sound`.
 
 ## Layout
 
 - `Dbn/Defs.lean`, `Dbn/BDefs.lean`: definitions.
 - Part A, RH ⟺ Λ ≤ 0 (Riemann 1859, Pólya 1927, de Bruijn 1950): `Basic`, `Kernel`, `PhiDecay`,
-  `Riemann`, `KernelIBP`, `RiemannMellin`, `Xi`, `Hurwitz`, `Laguerre`, `DeBruijn`, `EvenSqrt`,
-  `Growth`, `Hadamard`, and `PartA`.
+  `Riemann`, `KernelIBP`, `RiemannMellin`, `Xi`, `Hurwitz`, `Laguerre`, `RealRootedLimit`,
+  `DeBruijn`, `EvenSqrt`, `Growth`, `Hadamard`, and `PartA`.
 - Part B, Λ ≥ 0, following Dobner (Acta Arith. 201 (2021); arXiv:2005.05142): `XiGauss`,
   `Digamma`, `GammaFactor`, `DobnerAux`, `Dobner`, `Ft`, `Bohr`, `FtZero`, and `PartB`.
 - `Dbn/MainTheorem.lean`: the final theorems.
@@ -153,8 +160,8 @@ it fails unless each of the four theorems depends exactly on `propext`, `Classic
 - `extras/unconditional/`: the combination with the Lean Pool proof of the Riemann hypothesis
   (not built by default; see its README).
 
-The `Dbn/` directory has 26 files with about 5,800 lines (4,500 without comments and blank lines)
-and 310 theorems and lemmas; `vendor/` has 9,800 lines.
+The `Dbn/` directory has 27 files with about 5,800 lines (4,600 without comments and blank lines)
+and 318 theorems and lemmas; `vendor/` has 9,800 lines.
 
 ## Where the results of the note are proved
 
@@ -163,20 +170,21 @@ All declarations are in the namespace `DBN`; Table 1 of the note lists the files
 | Result in the note | Lean declaration | File |
 |---|---|---|
 | Theorem 1.1(a) | [`riemannHypothesis_iff`](Dbn/PartA.lean#L161) | `PartA` |
-| Theorem 1.1(b) | [`newman_conjecture`](Dbn/PartB.lean#L212) | `PartB` |
+| Theorem 1.1(b) | [`newman_conjecture_infinite`](Dbn/PartB.lean#L224), [`newman_conjecture`](Dbn/PartB.lean#L233) | `PartB` |
 | Theorem 1.1(c) | [`onlyRealZeros_H_iff`](Dbn/MainTheorem.lean#L34), [`deBruijnNewmanConstant_eq_zero`](Dbn/MainTheorem.lean#L44) | `MainTheorem` |
+| Section 2: the series and the integral in the definitions converge | [`summable_Φ_series`](Dbn/Basic.lean#L99), [`integrableOn_H_integrand`](Dbn/PhiDecay.lean#L206) | `Basic`, `PhiDecay` |
 | Riemann's identity (1.2) | [`H_zero_eq_xi`](Dbn/PartA.lean#L42) | `PartA` (proof in `Riemann`, `KernelIBP`, `RiemannMellin`) |
 | RH ⟺ H₀ has only real zeros | [`riemannHypothesis_iff_onlyRealZeros_H_zero`](Dbn/PartA.lean#L156) | `PartA` (with `Xi`) |
-| Identity (3.1) | [`cosT_add_mul_sq`](Dbn/Kernel.lean#L207) | `Kernel` |
+| Identity (3.1) | [`cosT_add_mul_sq`](Dbn/Kernel.lean#L211) | `Kernel` |
 | Hurwitz's theorem | [`onlyRealZeros_of_tendstoLocallyUniformly`](Dbn/Hurwitz.lean#L41) | `Hurwitz` |
 | Laguerre's theorem | [`onlyRealZeros_sub_smul_derivative_two`](Dbn/Laguerre.lean#L144) | `Laguerre` |
 | Hadamard factorization in genus zero | [`hadamard_genus_zero`](Dbn/PartA.lean#L66) | `PartA` (proof in `Hadamard`, with `vendor/`) |
 | RH implies that H_t has only real zeros for t ≥ 0 | [`onlyRealZeros_H_of_riemannHypothesis`](Dbn/PartA.lean#L90) | `PartA` (with `EvenSqrt`, `Growth`, `DeBruijn`) |
 | Proposition 4.1 | [`integral_xi_gauss`](Dbn/XiGauss.lean#L153) | `XiGauss` |
-| Proposition 4.2 | [`dobner_main`](Dbn/PartB.lean#L37) | `PartB` (proof in `DobnerAux`, `Dobner`) |
-| Lemma 4.3 | [`exists_Ft_eq_zero`](Dbn/PartB.lean#L67) | `PartB` (proof in `FtZero`) |
+| Proposition 4.2 | [`dobner_main`](Dbn/PartB.lean#L38) | `PartB` (proof in `DobnerAux`, `Dobner`) |
+| Lemma 4.3 | [`exists_Ft_eq_zero`](Dbn/PartB.lean#L68) | `PartB` (proof in `FtZero`) |
 | Lemma 4.4 | [`bohr_shift'`](Dbn/Bohr.lean#L113) | `Bohr` |
-| Theorem 4.5 | [`exists_zero_Ξ_off_line`](Dbn/PartB.lean#L124), [`newman_conjecture`](Dbn/PartB.lean#L212) | `PartB` |
+| Theorem 4.5 | [`exists_zero_Ξ_re_gt`](Dbn/PartB.lean#L125), [`exists_zero_H_im_lt`](Dbn/PartB.lean#L217), [`newman_conjecture_infinite`](Dbn/PartB.lean#L224) | `PartB` |
 
 The results that the note lists as possible contributions to Mathlib are
 [`digamma_eq_dgS`](Dbn/Digamma.lean#L308) (the series of the digamma function on the slit plane),
@@ -188,7 +196,7 @@ functions on convex open sets), [`onlyRealZeros_sub_smul_derivative_two`](Dbn/La
 ## Note
 
 The accompanying note, "The de Bruijn–Newman constant in Lean" (`debruijn-newman-lean-note.pdf`,
-version 1.1.0), describes the definitions, the statements, the proofs, and the formalization. It
+version 1.2.0), describes the definitions, the statements, the proofs, and the formalization. It
 is published on Zenodo together with this code,
 [doi:10.5281/zenodo.24877802](https://doi.org/10.5281/zenodo.24877802) (this DOI resolves to the
 latest version); its LaTeX source is `paper/debruijn-newman-lean-note.tex` (compile with
@@ -207,6 +215,33 @@ literature. The note has not been peer reviewed.
 
 ## Versions
 
+- 1.2.0 (December 2026): part (b) of the main theorem is strengthened. `newman_conjecture_infinite`
+  states that, for t < 0, H_t has infinitely many nonreal zeros. It follows from
+  `exists_zero_Ξ_re_gt` (Ξ_κ has zeros with real part larger than any given M; this generalizes
+  the last step of the proof of `exists_zero_Ξ_off_line`, which is kept as a corollary) through
+  `exists_zero_H_im_lt`, and `newman_conjecture` is now derived from it. The theorems
+  `summable_Φ_series` and `integrableOn_H_integrand` state, with the expressions of
+  `Dbn/Defs.lean`, that the series defining Φ converges and that the integrand of H is integrable.
+  `Verify.lean` prints these three theorems and their axioms; the rest of its output is unchanged,
+  and the continuous integration now checks the axioms of all seven theorems. The definitions and
+  the statements of the other theorems are unchanged. Changes suggested by the automated review
+  of the partial import into Lean Pool ([PR #1229](https://github.com/LeanPool/lean-pool/pull/1229)):
+  Hurwitz's theorem (`onlyRealZeros_of_tendstoLocallyUniformly`) and
+  `IsRealRootedLimit.onlyRealZeros` now assume that the limit is not identically zero, instead of
+  `f 0 ≠ 0`. `hasDerivAt_kernel` no longer assumes that `g` and `g'` are continuous, and
+  `tendstoLocallyUniformly_cosT` no longer assumes the bound on the limit kernel; these follow
+  from the other hypotheses. `tendstoLocallyUniformly_cosT` moved to `Kernel`. One lemma gives the
+  comparison of exponentials used in the bounds for Φ and for q, and one lemma, with the
+  coefficient of u² as a parameter, gives the admissibility of the kernels. `IsRealRootedLimit`
+  moved to the new file `Dbn/RealRootedLimit.lean`, so that `Growth` no longer imports
+  `DeBruijn`, and unused imports were removed from `EvenSqrt` and `Kernel`. `Dbn/Defs.lean` is
+  unchanged: it still writes the definitions out in full, and lemmas proved by `rfl` tie them to
+  the forms used in the proofs. The combination in `extras/unconditional/` was compiled again with
+  this version, with the same output. The note was updated: part (b) of Theorem 1.1 and
+  Theorem 4.5, the names of the two new theorems in Section 2, an intermediate step in Region I of
+  the proof of Proposition 4.2, the sum of Section 3 renamed θ₀ (ψ is the digamma function in
+  Section 4), Hurwitz's theorem as now stated in the code, Table 1, and the data availability
+  statement.
 - 1.1.0 (December 2026): port to Lean 4.36.0 and Mathlib v4.36.0 and to the module system. The
   vendored PNT+ files are now the upstream files, which target these versions, with the changes
   listed in `vendor/README.md`. In `Dbn/`, the proofs were adapted to the new versions (mostly

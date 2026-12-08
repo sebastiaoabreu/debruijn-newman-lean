@@ -23,7 +23,9 @@ noncomputable section
 
 namespace DBN
 
-/-- The `n`-th term of the series for `Φ` (indexed by `n + 1` instead of `n`). -/
+/-- The `n`-th term of the series for `Φ` (indexed by `n + 1` instead of `n`). `Dbn.Defs` writes
+`Φ` out in full, so that the definitions in the main statements can be read without unfolding
+`φterm`; `Φ_eq_tsum` holds by `rfl`, so the two forms cannot drift apart. -/
 def φterm (u : ℝ) (n : ℕ) : ℝ :=
   (2 * Real.pi ^ 2 * ((n : ℝ) + 1) ^ 4 * Real.exp (9 * u)
       - 3 * Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (5 * u))
@@ -91,6 +93,14 @@ lemma summable_φterm (u : ℝ) : Summable (φterm u) := by
           _ ≤ _ := by linarith
     _ = K * (((n : ℝ) + 1) ^ 4 * Real.exp (-c * ((n : ℝ) + 1))) := by
         rw [hK]; ring
+
+/-- The series that defines `Φ` in `Dbn.Defs`, written out as there, is summable for every real
+`u`. So `Φ u` is its sum, not the value `0` that `∑'` takes on a family that is not summable. -/
+theorem summable_Φ_series (u : ℝ) :
+    Summable fun n : ℕ ↦ (2 * Real.pi ^ 2 * ((n : ℝ) + 1) ^ 4 * Real.exp (9 * u)
+      - 3 * Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (5 * u))
+    * Real.exp (-Real.pi * ((n : ℝ) + 1) ^ 2 * Real.exp (4 * u)) :=
+  summable_φterm u
 
 /-- **A1.** `Φ > 0` on `[0, ∞)`. -/
 theorem Φ_pos {u : ℝ} (hu : 0 ≤ u) : 0 < Φ u :=

@@ -14,7 +14,7 @@ public import Mathlib.Tactic.Lemma
 # Hurwitz's theorem (milestone A5)
 
 The form used by de Bruijn: a locally uniform limit of entire functions with only real zeros
-that does not vanish at `0` has only real zeros.
+that is not identically zero has only real zeros.
 
 Proof: if `f(z₀) = 0` with `Im z₀ ≠ 0`, the zero is isolated; on a small disk around `z₀`, away
 from the real axis, the `F n` do not vanish, and the maximum modulus principle for `1/F n` gives
@@ -40,17 +40,17 @@ lemma differentiable_of_tendstoLocallyUniformly {F : ℕ → ℂ → ℂ} {f : �
 /-- **A5 (Hurwitz).** -/
 theorem onlyRealZeros_of_tendstoLocallyUniformly {F : ℕ → ℂ → ℂ} {f : ℂ → ℂ}
     (hF : ∀ n, Differentiable ℂ (F n)) (hzeros : ∀ n, OnlyRealZeros (F n))
-    (hlim : TendstoLocallyUniformly F f atTop) (hf0 : f 0 ≠ 0) : OnlyRealZeros f := by
+    (hlim : TendstoLocallyUniformly F f atTop) (hf0 : f ≠ 0) : OnlyRealZeros f := by
   intro z₀ hz₀
   by_contra him
   have hf : Differentiable ℂ f := differentiable_of_tendstoLocallyUniformly hF hlim
-  -- The zero `z₀` is isolated (otherwise `f ≡ 0`, contradicting `f 0 ≠ 0`).
+  -- The zero `z₀` is isolated (otherwise `f ≡ 0`).
   have hiso : ∀ᶠ z in 𝓝[≠] z₀, f z ≠ 0 := by
     rcases (hf.analyticAt z₀).eventually_eq_zero_or_eventually_ne_zero with h | h
     · exfalso
       have hA : AnalyticOnNhd ℂ f univ := fun z _ ↦ hf.analyticAt z
-      exact hf0 (hA.eqOn_zero_of_preconnected_of_eventuallyEq_zero isPreconnected_univ
-        (mem_univ z₀) h (mem_univ 0))
+      exact hf0 (funext fun w ↦ hA.eqOn_zero_of_preconnected_of_eventuallyEq_zero
+        isPreconnected_univ (mem_univ z₀) h (mem_univ w))
     · exact h
   obtain ⟨r, hr, hsub⟩ := Metric.mem_nhdsWithin_iff.mp hiso
   -- A radius `ρ` smaller than both `r` and `|Im z₀|`.

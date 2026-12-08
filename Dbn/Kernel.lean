@@ -5,7 +5,7 @@ Authors: Sebastião de Abreu Cavalcante
 -/
 module
 
-public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
+public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
 public import Mathlib.MeasureTheory.Order.Group.Lattice
 public import Mathlib.Tactic.Lemma
@@ -121,11 +121,17 @@ lemma Admissible.of_abs_le {K D : ℝ → ℝ} (hD : Admissible D) (hK : Measura
 
 /-- The derivative of `z ↦ ∫ K(u) g(zu) du`, for entire `g` such that `g` and `g'` are bounded
 by `e^{|Im w|}`. -/
-lemma hasDerivAt_kernel {K : ℝ → ℝ} (hK : Admissible K) {g g' : ℂ → ℂ} (hg : Continuous g)
-    (hgb : ∀ w, ‖g w‖ ≤ Real.exp |w.im|) (hg' : Continuous g')
-    (hg'b : ∀ w, ‖g' w‖ ≤ Real.exp |w.im|) (hd : ∀ w, HasDerivAt g (g' w) w) (z₀ : ℂ) :
+lemma hasDerivAt_kernel {K : ℝ → ℝ} (hK : Admissible K) {g g' : ℂ → ℂ}
+    (hgb : ∀ w, ‖g w‖ ≤ Real.exp |w.im|) (hg'b : ∀ w, ‖g' w‖ ≤ Real.exp |w.im|)
+    (hd : ∀ w, HasDerivAt g (g' w) w) (z₀ : ℂ) :
     HasDerivAt (fun z ↦ ∫ u in Ioi (0 : ℝ), (K u : ℂ) * g (z * u))
       (∫ u in Ioi (0 : ℝ), ((u * K u : ℝ) : ℂ) * g' (z₀ * u)) z₀ := by
+  -- `g` is entire, so `g` and `g' = deriv g` are continuous.
+  have hgd : Differentiable ℂ g := fun w ↦ (hd w).differentiableAt
+  have hg : Continuous g := hgd.continuous
+  have hg' : Continuous g' := by
+    rw [show g' = deriv g from funext fun w ↦ (hd w).deriv.symm]
+    exact hgd.deriv.continuous
   have hs : ball z₀ 1 ∈ 𝓝 z₀ := ball_mem_nhds z₀ one_pos
   have key := hasDerivAt_integral_of_dominated_loc_of_deriv_le
     (μ := volume.restrict (Ioi (0 : ℝ)))
@@ -168,8 +174,7 @@ lemma hasDerivAt_kernel {K : ℝ → ℝ} (hK : Admissible K) {g g' : ℂ → �
 theorem hasDerivAt_cosT {K : ℝ → ℝ} (hK : Admissible K) (z : ℂ) :
     HasDerivAt (cosT K) (-sinT (fun u ↦ u * K u) z) z := by
   have h := hasDerivAt_kernel (g := Complex.cos) (g' := fun w ↦ -Complex.sin w) hK
-    Complex.continuous_cos norm_cos_le_exp Complex.continuous_sin.neg
-    (fun w ↦ by rw [norm_neg]; exact norm_sin_le_exp w)
+    norm_cos_le_exp (fun w ↦ by rw [norm_neg]; exact norm_sin_le_exp w)
     (fun w ↦ Complex.hasDerivAt_cos w) z
   have e : (∫ u in Ioi (0 : ℝ), ((u * K u : ℝ) : ℂ) * -Complex.sin (z * u)) =
       -sinT (fun u ↦ u * K u) z := by
@@ -182,8 +187,7 @@ theorem hasDerivAt_cosT {K : ℝ → ℝ} (hK : Admissible K) (z : ℂ) :
 
 theorem hasDerivAt_sinT {K : ℝ → ℝ} (hK : Admissible K) (z : ℂ) :
     HasDerivAt (sinT K) (cosT (fun u ↦ u * K u) z) z :=
-  hasDerivAt_kernel hK Complex.continuous_sin norm_sin_le_exp Complex.continuous_cos
-    norm_cos_le_exp (fun w ↦ Complex.hasDerivAt_sin w) z
+  hasDerivAt_kernel hK norm_sin_le_exp norm_cos_le_exp (fun w ↦ Complex.hasDerivAt_sin w) z
 
 theorem differentiable_cosT {K : ℝ → ℝ} (hK : Admissible K) : Differentiable ℂ (cosT K) :=
   fun z ↦ (hasDerivAt_cosT hK z).differentiableAt
@@ -242,5 +246,66 @@ theorem cosT_zero_pos {K : ℝ → ℝ} (hK : Admissible K) (hpos : ∀ u, 0 < u
     exact ENNReal.zero_lt_top
   · filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
     exact (hpos u hu).le
+
+/-! ### Dominated convergence for `cosT` -/
+
+/-- If kernels `K n`, dominated by an admissible `|D|`, converge pointwise on `(0, ∞)` to a
+measurable `L`, then `cosT (K n) → cosT L` locally uniformly. -/
+theorem tendstoLocallyUniformly_cosT {K : ℕ → ℝ → ℝ} {L D : ℝ → ℝ} (hD : Admissible D)
+    (hK : ∀ n, Measurable (K n)) (hL : Measurable L) (hKD : ∀ n u, 0 < u → |K n u| ≤ |D u|)
+    (hlim : ∀ u, 0 < u → Tendsto (fun n ↦ K n u) atTop (𝓝 (L u))) :
+    TendstoLocallyUniformly (fun n ↦ cosT (K n)) (cosT L) atTop := by
+  have hLD : ∀ u, 0 < u → |L u| ≤ |D u| := fun u hu ↦
+    le_of_tendsto' (hlim u hu).abs fun n ↦ hKD n u hu
+  have hKa : ∀ n, Admissible (K n) := fun n ↦ hD.of_abs_le (hK n) (hKD n)
+  have hLa : Admissible L := hD.of_abs_le hL hLD
+  rw [Metric.tendstoLocallyUniformly_iff]
+  intro ε hε z₀
+  refine ⟨ball z₀ 1, ball_mem_nhds z₀ one_pos, ?_⟩
+  set R := |z₀.im| + 1 with hR
+  have hexpm : Measurable (fun u : ℝ ↦ Real.exp (R * u)) :=
+    Real.continuous_exp.measurable.comp (measurable_const.mul measurable_id)
+  have hmeas : ∀ n, AEStronglyMeasurable (fun u ↦ |L u - K n u| * Real.exp (R * u))
+      (volume.restrict (Ioi (0 : ℝ))) :=
+    fun n ↦ ((hL.sub (hK n)).abs.mul hexpm).aestronglyMeasurable
+  have hbound : ∀ n, ∀ᵐ u ∂(volume.restrict (Ioi (0 : ℝ))),
+      ‖|L u - K n u| * Real.exp (R * u)‖ ≤ 2 * (|D u| * Real.exp (R * u)) := by
+    intro n
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
+    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+    have h1 := abs_sub (L u) (K n u)
+    have h2 := hLD u hu
+    have h3 := hKD n u hu
+    have he := Real.exp_pos (R * u)
+    nlinarith
+  have hint : ∀ n, IntegrableOn (fun u ↦ |L u - K n u| * Real.exp (R * u)) (Ioi 0) :=
+    fun n ↦ ((hD.2 R).const_mul 2).mono' (hmeas n) (hbound n)
+  have hconv : Tendsto (fun n ↦ ∫ u in Ioi (0 : ℝ), |L u - K n u| * Real.exp (R * u)) atTop
+      (𝓝 0) := by
+    have := tendsto_integral_of_dominated_convergence (μ := volume.restrict (Ioi (0 : ℝ)))
+      (F := fun n u ↦ |L u - K n u| * Real.exp (R * u)) (f := fun _ ↦ (0 : ℝ))
+      (fun u ↦ 2 * (|D u| * Real.exp (R * u))) hmeas ((hD.2 R).const_mul 2) hbound ?_
+    · simpa using this
+    · filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
+      have h := ((tendsto_const_nhds (x := L u)).sub (hlim u hu)).abs.mul_const (Real.exp (R * u))
+      simpa using h
+  filter_upwards [hconv.eventually (gt_mem_nhds hε)] with n hn y hy
+  rw [dist_eq_norm, cosT, cosT, ← integral_sub (integrableOn_cos_kernel hLa y)
+    (integrableOn_cos_kernel (hKa n) y)]
+  refine lt_of_le_of_lt (norm_integral_le_of_norm_le (hint n) ?_) hn
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
+  have hu0 : 0 < u := hu
+  have hyim : |y.im| ≤ R := by
+    have h1 : |(y - z₀).im| ≤ ‖y - z₀‖ := abs_im_le_norm (y - z₀)
+    rw [sub_im, ← dist_eq_norm] at h1
+    have h2 : dist y z₀ < 1 := hy
+    have h3 := abs_sub_abs_le_abs_sub y.im z₀.im
+    rw [hR]
+    linarith
+  rw [← sub_mul, ← ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  gcongr
+  calc ‖Complex.cos (y * u)‖ ≤ Real.exp |(y * (u : ℂ)).im| := norm_cos_le_exp _
+    _ = Real.exp (|y.im| * u) := by rw [im_mul_ofReal, abs_mul, abs_of_pos hu0]
+    _ ≤ Real.exp (R * u) := by gcongr
 
 end DBN

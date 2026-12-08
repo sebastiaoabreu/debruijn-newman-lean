@@ -8,6 +8,7 @@ module
 public import Dbn.PhiDecay
 public import Dbn.Hurwitz
 public import Dbn.Laguerre
+public import Dbn.RealRootedLimit
 
 /-!
 # De Bruijn's theorem (milestone A8)
@@ -30,12 +31,9 @@ noncomputable section
 
 namespace DBN
 
-/-- `f` is a locally uniform limit of polynomials with only real zeros. -/
-def IsRealRootedLimit (f : ℂ → ℂ) : Prop :=
-  ∃ P : ℕ → ℂ[X], (∀ n, OnlyRealZeros (fun z ↦ (P n).eval z)) ∧
-    TendstoLocallyUniformly (fun n z ↦ (P n).eval z) f atTop
-
-theorem IsRealRootedLimit.onlyRealZeros {f : ℂ → ℂ} (hf : IsRealRootedLimit f) (h0 : f 0 ≠ 0) :
+/-- Hurwitz (A5) for `IsRealRootedLimit`: such a limit that is not identically zero has only
+real zeros. -/
+theorem IsRealRootedLimit.onlyRealZeros {f : ℂ → ℂ} (hf : IsRealRootedLimit f) (h0 : f ≠ 0) :
     OnlyRealZeros f := by
   obtain ⟨P, hP, hlim⟩ := hf
   exact onlyRealZeros_of_tendstoLocallyUniformly (fun n ↦ (P n).differentiable) hP hlim h0
@@ -82,64 +80,6 @@ theorem IsRealRootedLimit.sub_mul_deriv_deriv {f : ℂ → ℂ} (hf : IsRealRoot
     simp [eval_sub, eval_smul]
   rw [e]
   exact h3
-
-/-! ### Dominated convergence for `cosT` -/
-
-theorem tendstoLocallyUniformly_cosT {K : ℕ → ℝ → ℝ} {L D : ℝ → ℝ} (hD : Admissible D)
-    (hK : ∀ n, Measurable (K n)) (hL : Measurable L)
-    (hKD : ∀ n u, 0 < u → |K n u| ≤ |D u|) (hLD : ∀ u, 0 < u → |L u| ≤ |D u|)
-    (hlim : ∀ u, 0 < u → Tendsto (fun n ↦ K n u) atTop (𝓝 (L u))) :
-    TendstoLocallyUniformly (fun n ↦ cosT (K n)) (cosT L) atTop := by
-  have hKa : ∀ n, Admissible (K n) := fun n ↦ hD.of_abs_le (hK n) (hKD n)
-  have hLa : Admissible L := hD.of_abs_le hL hLD
-  rw [Metric.tendstoLocallyUniformly_iff]
-  intro ε hε z₀
-  refine ⟨ball z₀ 1, ball_mem_nhds z₀ one_pos, ?_⟩
-  set R := |z₀.im| + 1 with hR
-  have hexpm : Measurable (fun u : ℝ ↦ Real.exp (R * u)) :=
-    Real.continuous_exp.measurable.comp (measurable_const.mul measurable_id)
-  have hmeas : ∀ n, AEStronglyMeasurable (fun u ↦ |L u - K n u| * Real.exp (R * u))
-      (volume.restrict (Ioi (0 : ℝ))) :=
-    fun n ↦ ((hL.sub (hK n)).abs.mul hexpm).aestronglyMeasurable
-  have hbound : ∀ n, ∀ᵐ u ∂(volume.restrict (Ioi (0 : ℝ))),
-      ‖|L u - K n u| * Real.exp (R * u)‖ ≤ 2 * (|D u| * Real.exp (R * u)) := by
-    intro n
-    filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    have h1 := abs_sub (L u) (K n u)
-    have h2 := hLD u hu
-    have h3 := hKD n u hu
-    have he := Real.exp_pos (R * u)
-    nlinarith
-  have hint : ∀ n, IntegrableOn (fun u ↦ |L u - K n u| * Real.exp (R * u)) (Ioi 0) :=
-    fun n ↦ ((hD.2 R).const_mul 2).mono' (hmeas n) (hbound n)
-  have hconv : Tendsto (fun n ↦ ∫ u in Ioi (0 : ℝ), |L u - K n u| * Real.exp (R * u)) atTop
-      (𝓝 0) := by
-    have := tendsto_integral_of_dominated_convergence (μ := volume.restrict (Ioi (0 : ℝ)))
-      (F := fun n u ↦ |L u - K n u| * Real.exp (R * u)) (f := fun _ ↦ (0 : ℝ))
-      (fun u ↦ 2 * (|D u| * Real.exp (R * u))) hmeas ((hD.2 R).const_mul 2) hbound ?_
-    · simpa using this
-    · filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-      have h := ((tendsto_const_nhds (x := L u)).sub (hlim u hu)).abs.mul_const (Real.exp (R * u))
-      simpa using h
-  filter_upwards [hconv.eventually (gt_mem_nhds hε)] with n hn y hy
-  rw [dist_eq_norm, cosT, cosT, ← integral_sub (integrableOn_cos_kernel hLa y)
-    (integrableOn_cos_kernel (hKa n) y)]
-  refine lt_of_le_of_lt (norm_integral_le_of_norm_le (hint n) ?_) hn
-  filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-  have hu0 : 0 < u := hu
-  have hyim : |y.im| ≤ R := by
-    have h1 : |(y - z₀).im| ≤ ‖y - z₀‖ := abs_im_le_norm (y - z₀)
-    rw [sub_im, ← dist_eq_norm] at h1
-    have h2 : dist y z₀ < 1 := hy
-    have h3 := abs_sub_abs_le_abs_sub y.im z₀.im
-    rw [hR]
-    linarith
-  rw [← sub_mul, ← ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-  gcongr
-  calc ‖Complex.cos (y * u)‖ ≤ Real.exp |(y * (u : ℂ)).im| := norm_cos_le_exp _
-    _ = Real.exp (|y.im| * u) := by rw [im_mul_ofReal, abs_mul, abs_of_pos hu0]
-    _ ≤ Real.exp (R * u) := by gcongr
 
 /-! ### De Bruijn's theorem -/
 
@@ -197,13 +137,13 @@ theorem deBruijn_of_isRealRootedLimit {t : ℝ} (ht : 0 ≤ t) (h0 : IsRealRoote
     apply (hLP n (n + 1)).onlyRealZeros
     intro h
     have := (cosT_zero_pos (hKa n (n + 1)) (hKpos n (n + 1))).1
-    rw [h, zero_re] at this
+    rw [h, Pi.zero_apply, zero_re] at this
     exact lt_irrefl 0 this
   -- `(1 + t u²/(n+1))^{n+1} → e^{t u²}`.
   have hlim : TendstoLocallyUniformly (fun n ↦ cosT (K n (n + 1))) (H t) atTop := by
     rw [H_eq_cosT]
     refine tendstoLocallyUniformly_cosT (admissible_expSq_Φ t) (fun n ↦ hKm n (n + 1))
-      (admissible_expSq_Φ t).1 ?_ (fun u _ ↦ le_rfl) ?_
+      (admissible_expSq_Φ t).1 ?_ ?_
     · intro n u hu
       have h := hK_le n (n + 1) u hu
       have e : ((((n + 1 : ℕ) : ℝ)) * (t / ((n : ℝ) + 1))) = t := by
@@ -218,6 +158,6 @@ theorem deBruijn_of_isRealRootedLimit {t : ℝ} (ht : 0 ≤ t) (h0 : IsRealRoote
       push_cast
       ring_nf
   exact onlyRealZeros_of_tendstoLocallyUniformly (fun n ↦ differentiable_cosT (hKa n (n + 1)))
-    hreal hlim (H_zero_ne_zero t)
+    hreal hlim (H_ne_zero t)
 
 end DBN

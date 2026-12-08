@@ -58,6 +58,7 @@
 \DeclareUnicodeCharacter{00AC}{\ensuremath{\neg}}
 \DeclareUnicodeCharacter{2264}{\ensuremath{\le}}
 \DeclareUnicodeCharacter{2260}{\ensuremath{\ne}}
+\DeclareUnicodeCharacter{2227}{\ensuremath{\wedge}}
 
 \lstdefinelanguage{lean}{
   morekeywords={def,theorem,lemma,fun,by,Prop,in,have,show,exact,noncomputable,namespace,end,open},
@@ -89,7 +90,8 @@
     {→}{{\ensuremath{\to}}}1
     {¬}{{\ensuremath{\neg}}}1
     {≤}{{\ensuremath{\le}}}1
-    {≠}{{\ensuremath{\ne}}}1,
+    {≠}{{\ensuremath{\ne}}}1
+    {∧}{{\ensuremath{\wedge}}}1,
 }
 
 \title{The de Bruijn--Newman constant in Lean:\\
@@ -100,7 +102,7 @@ and of $\Lambda = 0$ under the Riemann hypothesis}
 \normalsize Independent Researcher\\
 \normalsize ORCID: \href{https://orcid.org/0009-0005-1879-7016}{0009-0005-1879-7016}}
 
-\date{December 2026 (version 1.1.0)}
+\date{December 2026 (version 1.2.0)}
 
 \begin{document}
 
@@ -113,7 +115,8 @@ zeros. We present a formalization, in the Lean~4 proof assistant with the Mathli
 the two results that determine $\Lambda$: the classical equivalence between the Riemann
 hypothesis and the inequality $\Lambda \le 0$, due to Riemann, P\'olya and de~Bruijn, and
 Newman's conjecture $\Lambda \ge 0$, proved by Rodgers and Tao, which we formalize following
-Dobner's proof. As a consequence, Mathlib's statement of the Riemann hypothesis implies, in Lean,
+Dobner's proof, in the form that $H_t$ has infinitely many nonreal zeros for every $t < 0$. As a
+consequence, Mathlib's statement of the Riemann hypothesis implies, in Lean,
 that $H_t$ has only real zeros if and only if $t \ge 0$; in particular $\Lambda = 0$. The
 development consists of about 5{,}800 lines of new code, has no unproved steps, and uses only the
 standard axioms of Lean. In formalizing Dobner's argument we avoid the saddle-point analysis: on
@@ -182,15 +185,15 @@ standard ones (propositional extensionality, the axiom of choice, and the soundn
 quotients).
 \begin{enumerate}[label=\textup{(\alph*)}]
   \item $\RH$ holds if and only if $H_t$ has only real zeros for every $t > 0$.
-  \item For every $t < 0$, the function $H_t$ has a zero that is not real.
+  \item For every $t < 0$, the function $H_t$ has infinitely many zeros that are not real.
   \item If $\RH$ holds, then for every real $t$ the function $H_t$ has only real zeros if and
   only if $t \ge 0$. In particular, $\Lambda = 0$.
 \end{enumerate}
 \end{theorem}
 
-Part~(a) is the classical equivalence between RH and $\Lambda \le 0$, and part~(b) is Newman's
-conjecture $\Lambda \ge 0$. Neither of them refers to the infimum in~\eqref{eq:Lambda}. Part~(c)
-follows from~(a), (b) and de~Bruijn's theorem. Since the hypothesis of~(c) is the statement
+Part~(a) is the classical equivalence between RH and $\Lambda \le 0$, and part~(b) implies
+Newman's conjecture $\Lambda \ge 0$. Neither of them refers to the infimum
+in~\eqref{eq:Lambda}. Part~(c) follows from~(a), (b) and de~Bruijn's theorem. Since the hypothesis of~(c) is the statement
 proved in~\cite{Alp26}, the two developments combine, by a proof of one line, into an
 unconditional formal proof of $\Lambda = 0$ (Section~\ref{sec:discussion}).
 
@@ -252,16 +255,21 @@ Three conventions of Mathlib deserve attention, since each of them could make a 
 for the wrong reason. The sum \lean{∑'} of a family that is not summable is~$0$; the Bochner
 integral of a function that is not integrable is~$0$; and \lean{sInf} of a set of reals that is
 empty or not bounded below is~$0$. Accordingly, the development proves that the series defining
-$\Phi$ converges absolutely for every~$u$ and that the integrand in the definition of $H$ is
-integrable for every $t$ and~$z$. The main results are stated as properties of each individual
+$\Phi$ converges absolutely for every~$u$ (theorem \lean{summable\_Φ\_series}) and that the
+integrand in the definition of $H$ is integrable for every $t$ and~$z$ (theorem
+\lean{integrableOn\_H\_integrand}); both are stated with the expressions of the definitions. The
+main results are stated as properties of each individual
 $H_t$, so the value of \lean{sInf} on degenerate sets plays no role; the statement
 $\Lambda = 0$ is derived from the exact description of the set
 $\{t : H_t \text{ has only real zeros}\}$.
 
-The four main theorems are:
+The main theorems are:
 \begin{lstlisting}
 theorem riemannHypothesis_iff :
     RiemannHypothesis ↔ ∀ t : ℝ, 0 < t → OnlyRealZeros (H t)
+
+theorem newman_conjecture_infinite {t : ℝ} (ht : t < 0) :
+    {z : ℂ | H t z = 0 ∧ z.im ≠ 0}.Infinite
 
 theorem newman_conjecture {t : ℝ} (ht : t < 0) : ¬ OnlyRealZeros (H t)
 
@@ -271,9 +279,10 @@ theorem onlyRealZeros_H_iff (hRH : RiemannHypothesis) (t : ℝ) :
 theorem deBruijnNewmanConstant_eq_zero (hRH : RiemannHypothesis) :
     deBruijnNewmanConstant = 0
 \end{lstlisting}
-The file \lean{Verify.lean} prints these statements, the definitions above, and the axioms on
-which each proof depends. For each of the four theorems the axioms listed are exactly
-\lean{propext}, \lean{Classical.choice}, and \lean{Quot.sound}.
+The file \lean{Verify.lean} prints these statements, the definitions above, the two theorems on
+convergence and integrability, and the axioms on which each proof depends. For each of these
+seven theorems the axioms listed are exactly \lean{propext}, \lean{Classical.choice}, and
+\lean{Quot.sound}.
 
 % =====================================================================================
 \section{Part A: the Riemann hypothesis and \texorpdfstring{$\Lambda \le 0$}{Lambda <= 0}}
@@ -294,7 +303,7 @@ A direct estimate gives $0 < \Phi(u) \le C e^{9u}\exp(-\pi e^{4u})$ for $u \ge 0
 kernel $e^{bu^2}\Phi(u)$ is admissible. Hence $H_t$ is entire, and $H_t(0) > 0$.
 
 \subsection*{Riemann's identity}
-Let $\psi(x) = \sum_{n \ge 1} e^{-\pi n^2 x}$ and $q(u) = e^u\psi(e^{4u})$. Termwise
+Let $\theta_0(x) = \sum_{n \ge 1} e^{-\pi n^2 x}$ and $q(u) = e^u\theta_0(e^{4u})$. Termwise
 differentiation gives $q'' - q = 8\Phi$, the functional equation of the theta function gives
 $q(-u) = q(u) + \sinh u$, and $q'(0) = -1/2$. Two integrations by parts then give
 \[
@@ -318,9 +327,9 @@ $\widehat\zeta(-2(n+1)) = \widehat\zeta(2n+3) \ne 0$. Consequently, RH holds if 
 has only real zeros.
 
 \subsection*{Hurwitz's theorem}
-If entire functions with only real zeros converge locally uniformly to $f$ and $f(0) \ne 0$,
-then $f$ has only real zeros. The proof is the usual one: a nonreal zero $z_0$ of $f$ is
-isolated; on a small disk around $z_0$ that does not meet the real axis the approximating
+If entire functions with only real zeros converge locally uniformly to a function $f$ that is
+not identically zero, then $f$ has only real zeros. The proof is the usual one: a nonreal zero
+$z_0$ of $f$ is isolated; on a small disk around $z_0$ that does not meet the real axis the approximating
 functions have no zeros, and the maximum modulus principle applied to their reciprocals
 contradicts their convergence to $f(z_0) = 0$.
 
@@ -363,9 +372,9 @@ Fix $t < 0$ and put $\kappa = -t > 0$. We use Dobner's normalization
   \qquad\text{so that}\qquad
   \Xi_\kappa\bigl(\tfrac{1+iz}{2}\bigr) = 8H_{-\kappa}(z).
 \]
-A zero $\rho$ of $\Xi_\kappa$ with $\Real\rho \ne 1/2$ gives the nonreal zero
-$z = -i(2\rho - 1)$ of $H_t$. Let $\gamma(s) = \frac12 s(s-1)\pi^{-s/2}\Gamma(s/2)$ be the gamma
-factor of $\xi$, so that $\xi = \gamma\zeta$, and put
+A zero $\rho$ of $\Xi_\kappa$ gives the zero $z = -i(2\rho - 1)$ of $H_t$, with
+$\Imag z = 1 - 2\Real\rho$; it is nonreal when $\Real\rho \ne 1/2$. Let
+$\gamma(s) = \frac12 s(s-1)\pi^{-s/2}\Gamma(s/2)$ be the gamma factor of $\xi$, so that $\xi = \gamma\zeta$, and put
 \[
   L = \frac{\gamma'}{\gamma}, \qquad
   J(s) = s + \frac{\kappa}{2}L(s), \qquad
@@ -449,8 +458,14 @@ The series $\psi(w) = -\gamma_E + \sum_{n \ge 0}\bigl(\frac{1}{n+1} - \frac{1}{n
 the digamma function gives
 $L(s) = \frac1s + \frac{1}{s-1} - \frac12\log\pi + \frac12\psi(s/2)$, and from it
 $|L(\omega) - L(s)| \le \delta(y)\,|\omega - s|$ on this region, with $\delta(y) \to 0$. Hence
-$|R| \le \delta(y)|z - s|^2$, and $|e^R - 1| \le |R|e^{|R|}$, combined with
-$|e^{(z-s)^2/\kappa}| = e^{((2 - \Real s)^2 - u^2)/\kappa}$, gives the bound.
+$|R| \le \delta(y)|z - s|^2 = \delta(y)(d^2 + u^2)$, where $d = 2 - \Real s$ is bounded on the
+strip. For $y$ large we have $\delta(y) \le 1/(2\kappa)$, and then $|e^R - 1| \le |R|e^{|R|}$
+and $|e^{(z-s)^2/\kappa}| = e^{(d^2 - u^2)/\kappa}$ give
+\[
+  |e^R - 1|\,\bigl|e^{(z-s)^2/\kappa}\bigr|
+  \le \delta(y)\,(d^2 + u^2)\,e^{3d^2/(2\kappa)}\,e^{-u^2/(2\kappa)},
+\]
+which is the bound, since $d^2 + u^2 \le (1 + |d|)^2 e^{2|u|}$.
 
 \emph{Region II: $\Imag z < y/2$.} Here $|u| > y/2$, and crude bounds suffice: $|\gamma(2 + iv)|
 \le (2 + |v|)^2$, which follows from $|\Gamma(w)| \le \Gamma(\Real w)$; the lower bound
@@ -497,8 +512,8 @@ $|n^{-i\tau} - 1| \le 2\pi/M$ for these $n$, and $M$ large gives the claim.
 \end{proof}
 
 \begin{theorem}\label{thm:newman}
-For every $\kappa > 0$ the function $\Xi_\kappa$ has a zero $\rho$ with $\Real\rho \ne 1/2$.
-Consequently, $H_t$ has a nonreal zero for every $t < 0$.
+For every $\kappa > 0$ and every real $M$, the function $\Xi_\kappa$ has a zero $\rho$ with
+$\Real\rho > M$. Consequently, $H_t$ has infinitely many nonreal zeros for every $t < 0$.
 \end{theorem}
 
 \begin{proof}
@@ -517,17 +532,20 @@ $s \mapsto h(s + i\tau)$ had no zero on this disk, the minimum modulus principle
 which is absurd. Hence $h(s_1) = 0$ for some $s_1$ with $|s_1 - s_0 - i\tau| \le r$, that is,
 $\Xi_\kappa(J(s_1)) = 0$. Finally, $\Real J(s) \to \infty$ as $\Imag s \to \infty$, uniformly in
 vertical strips, because $\Real \psi(w) \to \infty$ as $\Imag w \to \infty$ in such strips. For
-$\tau$ large we therefore have $\Real J(s_1) > 1/2$, and $\rho = J(s_1)$ is the required zero.
+$\tau$ large we therefore have $\Real J(s_1) > M$, and $\rho = J(s_1)$ is the required zero.
+The corresponding zeros $z$ of $H_{-\kappa}$ satisfy $\Imag z = 1 - 2\Real\rho < 1 - 2M$; since
+$M$ is arbitrary, the imaginary parts of the nonreal zeros of $H_{-\kappa}$ are not bounded
+below, and there are infinitely many such zeros.
 \end{proof}
 
 % =====================================================================================
 \section{The formalization}\label{sec:formalization}
 
-Version 1.1.0 of the development uses Lean~4.36.0, Mathlib~v4.36.0, and the module system of
-Lean; these are the versions used by the archive Lean Pool~\cite{Ili26} in December 2026.
-Versions 1.0.0 and 1.0.1 used Lean~4.33.1 and Mathlib \lean{0df444a3}, the revision
-of~\cite{Alp26}, with the same definitions and statements. Version 1.1.0 consists of 26 files with
-about 5{,}800 lines (4{,}500 without comments and blank lines) and 310 theorems and lemmas,
+Version 1.2.0 of the development uses Lean~4.36.0, Mathlib~v4.36.0, and the module system of
+Lean, as does version 1.1.0; these are the versions used by the archive Lean Pool~\cite{Ili26} in
+December 2026. Versions 1.0.0 and 1.0.1 used Lean~4.33.1 and Mathlib \lean{0df444a3}, the
+revision of~\cite{Alp26}, with the same definitions. Version 1.2.0 consists of 27 files with
+about 5{,}800 lines (4{,}600 without comments and blank lines) and 318 theorems and lemmas,
 organized as in Table~\ref{tab:files}, and a directory \lean{vendor/} with 35 files (about
 9{,}800 lines) from the PrimeNumberTheoremAnd project~\cite{PNT}. With a precompiled Mathlib, it
 builds in about two minutes on a machine with two cores.
@@ -545,7 +563,8 @@ A & $\Phi > 0$; decay of $\Phi$; admissible kernels; $H_t$ entire
   & \lean{Basic}, \lean{PhiDecay}, \lean{Kernel} \\
   & Riemann's identity~\eqref{eq:riemann} & \lean{Riemann}, \lean{KernelIBP}, \lean{RiemannMellin} \\
   & zeros of $\xi$ and of $\zeta$ & \lean{Xi} \\
-  & Hurwitz, Laguerre, de~Bruijn & \lean{Hurwitz}, \lean{Laguerre}, \lean{DeBruijn} \\
+  & Hurwitz, Laguerre, de~Bruijn & \lean{Hurwitz}, \lean{Laguerre}, \\
+  & & \lean{RealRootedLimit}, \lean{DeBruijn} \\
   & $G(w) = H_0(\sqrt w)$, growth, Hadamard in genus zero
   & \lean{EvenSqrt}, \lean{Growth}, \lean{Hadamard} \\
   & assembly of part~(a) of Theorem~\ref{thm:main} & \lean{PartA} \\
@@ -602,7 +621,7 @@ example (h : RiemannHypothesis) : DBN.deBruijnNewmanConstant = 0 :=
 \end{lstlisting}
 and in the same way \lean{DBN.onlyRealZeros\_H\_iff} shows that $H_t$ has only real zeros exactly
 for $t \ge 0$. In versions 1.0.0 and 1.0.1, which use the Mathlib revision of~\cite{Alp26},
-\lean{h} can be Alpöge's theorem. Version 1.1.0 uses the Mathlib version of Lean
+\lean{h} can be Alpöge's theorem. Versions 1.1.0 and 1.2.0 use the Mathlib version of Lean
 Pool~\cite{Ili26}, whose project \lean{generalized-riemann-hypothesis} contains the compact
 edition of that proof (about 76{,}000 lines) published by Sernau~\cite{Ser26}, with the theorem
 \lean{GRH.riemannHypothesis}. We compiled this combination (with the 802 files of that project
@@ -611,12 +630,13 @@ proofs of $\Lambda = 0$ and of part~(c) without hypothesis depend only on the th
 axioms. We did not compile Alpöge's original library (about 17~million lines of Lean).
 
 \subsection*{Limitations}
-The formal proofs are qualitative. Proposition~\ref{prop:dobner} gives no rate of convergence,
-and we prove only the existence of one nonreal zero of $H_t$ for each $t < 0$, although the
-argument gives infinitely many. Upper bounds for $\Lambda$ of the kind obtained in
+The formal proofs are qualitative: Proposition~\ref{prop:dobner} gives no rate of convergence.
+Upper bounds for $\Lambda$ of the kind obtained in
 \cite{Polymath19, PT21}, which rest on large numerical computations, are not formalized here; under
 RH they are superseded as statements about $\Lambda$. The Hadamard factorization enters as a
-modified copy of 35 files of~\cite{PNT}, not as a dependency. Finally, the work has not yet
+modified copy of 35 files of~\cite{PNT}, not as a dependency; we intend to replace the copy by an
+import once the factorization is available in the versions of the libraries that Lean Pool uses.
+Finally, the work has not yet
 been reviewed by others; we hope that the explicit statements in Section~\ref{sec:statements}
 make it easy to check what has been proved.
 
@@ -628,20 +648,26 @@ for zero-free holomorphic functions on convex open sets, Laguerre's theorem, and
 theorem in the form used here.
 
 \section*{Data availability}
-The Lean source code (version 1.1.0) is distributed with this note in the same Zenodo record, as
-the archive \lean{debruijn-newman-lean-v1.1.0.tar.gz}, under the Apache License 2.0. With the
-Lean version manager \lean{elan} installed, the commands
+The Lean source code (version 1.2.0) is distributed with this note in the same Zenodo record, as
+the archive \lean{debruijn-newman-lean-v1.2.0.tar.gz}, under the Apache License 2.0, and at
+\url{https://github.com/sebastiaoabreu/debruijn-newman-lean}. With the Lean version manager
+\lean{elan} installed, the commands
 \begin{lstlisting}
 lake exe cache get
 lake build
 lake env lean Verify.lean
 \end{lstlisting}
 download the precompiled Mathlib, build the library, and print the statements of the main
-theorems together with the axioms on which they depend. Version 1.1.0 ports the code to
-Lean~4.36.0, with the same definitions, statements, and axioms; the code of versions 1.0.0 and
-1.0.1 remains available in the record, and the folder \lean{extras/unconditional} contains the
-combination of Section~\ref{sec:discussion}. Version 1.0.1 of this note corrected the paragraph
-on earlier formalizations in Section~\ref{sec:intro}.
+theorems together with the axioms on which they depend. Version 1.1.0 ported the code to
+Lean~4.36.0; version 1.2.0 strengthens part~(b) of Theorem~\ref{thm:main} from one nonreal zero
+to infinitely many and adds the two theorems on convergence and integrability of
+Section~\ref{sec:statements}; the definitions and the other statements are unchanged since
+version~1.0.0. The code of earlier versions remains available in the earlier versions of this
+record, under the concept DOI
+\href{https://doi.org/10.5281/zenodo.24877802}{10.5281/zenodo.24877802}. The folder
+\lean{extras/unconditional} contains the combination of Section~\ref{sec:discussion}.
+Version 1.0.1 of this note corrected the paragraph on earlier formalizations in
+Section~\ref{sec:intro}.
 
 \section*{Use of AI tools}
 The author used Claude (Anthropic), a generative AI system, as a tool in this work: to write and

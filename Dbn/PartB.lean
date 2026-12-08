@@ -17,7 +17,8 @@ For `κ > 0` (that is, `t = −κ < 0`), in Dobner's normalization `Ξ_κ((1+iz)
   `γt(s) = γξ(s) e^{(s−J(s))²/κ}`, and `F_κ(s) = Σ e^{−(κ/4) log² n} n^{−s}`;
 * main theorem (B5): in a vertical strip, `Ξ_κ(J(s)) = γt(s) (F_κ(s) + o(1))` as `Im s → ∞`;
 * `F_κ` has a zero (B7) and is almost periodic (B6); near each translate of that zero, `Ξ_κ` has
-  a zero in `J(V)`, which lies to the right of the critical line (B3: `Re J → ∞`).
+  a zero in `J(V)`, which lies to the right of the critical line (B3: `Re J → ∞`);
+* since these zeros lie arbitrarily far to the right, `H_t` has infinitely many nonreal zeros.
 
 Reference: A. Dobner, *A proof of Newman's conjecture for the extended Selberg class*,
 Acta Arith. 201 (2021), 29–62 (arXiv:2005.05142).
@@ -120,8 +121,8 @@ lemma norm_center_ge_of_no_zero {h : ℂ → ℂ} {c : ℂ} {r m : ℝ} (hr : 0 
   rw [inv_le_comm₀ hpos (one_div_pos.mpr hm), one_div, inv_inv] at hcenter
   exact hcenter
 
-/-- **B8**: for every `κ > 0`, `Ξ_κ` has a zero off the critical line. -/
-theorem exists_zero_Ξ_off_line {κ : ℝ} (hκ : 0 < κ) : ∃ ρ : ℂ, Ξ κ ρ = 0 ∧ ρ.re ≠ 1 / 2 := by
+/-- **B8**: for every `κ > 0` and every `M`, `Ξ_κ` has a zero `ρ` with `Re ρ > M`. -/
+theorem exists_zero_Ξ_re_gt {κ : ℝ} (hκ : 0 < κ) (M : ℝ) : ∃ ρ : ℂ, Ξ κ ρ = 0 ∧ M < ρ.re := by
   obtain ⟨s₀, hs₀⟩ := exists_Ft_eq_zero hκ
   obtain ⟨r, hr, δ, hδ, hmin⟩ := exists_circle_min (differentiable_Ft hκ) (exists_Ft_ne_zero hκ) s₀
   set ε := δ / 5 with hε_def
@@ -129,7 +130,7 @@ theorem exists_zero_Ξ_off_line {κ : ℝ} (hκ : 0 < κ) : ∃ ρ : ℂ, Ξ κ 
   set a := s₀.re - r
   set b := s₀.re + r
   obtain ⟨Y₁, hY₁⟩ := dobner_main hκ a b hε
-  obtain ⟨Y₂, hY₂⟩ := re_Jξ_large hκ a b 1
+  obtain ⟨Y₂, hY₂⟩ := re_Jξ_large hκ a b (M + 1)
   obtain ⟨τ, hτ, hshift⟩ := bohr_shift hκ a b hε (max (max Y₁ Y₂) 0 + |s₀.im| + r + 1)
   -- On the translated disk, `h(s + iτ)` is within `2ε` of `F_κ(s)`.
   set h : ℂ → ℂ := fun s ↦ Ξ κ (Jξ κ s) / γt κ s with hh
@@ -204,17 +205,33 @@ theorem exists_zero_Ξ_off_line {κ : ℝ} (hκ : 0 < κ) : ∃ ρ : ℂ, Ξ κ 
     simp only [hh] at this
     exact (div_eq_zero_iff.mp this).resolve_right hγ
   · have := hY₂ (s + I * τ) ha hb hY₂'
-    intro h12
-    rw [h12] at this
-    norm_num at this
+    linarith
+
+/-- **B8**: for every `κ > 0`, `Ξ_κ` has a zero off the critical line. -/
+theorem exists_zero_Ξ_off_line {κ : ℝ} (hκ : 0 < κ) : ∃ ρ : ℂ, Ξ κ ρ = 0 ∧ ρ.re ≠ 1 / 2 := by
+  obtain ⟨ρ, hρ, hre⟩ := exists_zero_Ξ_re_gt hκ (1 / 2)
+  exact ⟨ρ, hρ, hre.ne'⟩
+
+/-- For `t < 0`, `H_t` has zeros arbitrarily far below the real axis: the zero `ρ` of
+`Ξ_{-t}` gives the zero `-i(2ρ - 1)` of `H_t`, whose imaginary part is `1 - 2 Re ρ`. -/
+theorem exists_zero_H_im_lt {t : ℝ} (ht : t < 0) (M : ℝ) : ∃ z : ℂ, H t z = 0 ∧ z.im < M := by
+  obtain ⟨ρ, hρ, hre⟩ := exists_zero_Ξ_re_gt (κ := -t) (by linarith) ((1 - M) / 2)
+  rw [Ξ_eq_zero_iff, neg_neg] at hρ
+  exact ⟨_, hρ, by rw [im_neg_I_mul]; linarith⟩
+
+/-- **Newman's conjecture (Λ ≥ 0)**, in a stronger form: for `t < 0`, `H_t` has infinitely many
+nonreal zeros. -/
+theorem newman_conjecture_infinite {t : ℝ} (ht : t < 0) :
+    {z : ℂ | H t z = 0 ∧ z.im ≠ 0}.Infinite := by
+  -- The imaginary parts of these zeros are not bounded below.
+  refine Set.Infinite.of_image Complex.im (Set.infinite_of_not_bddBelow fun ⟨m, hm⟩ ↦ ?_)
+  obtain ⟨z, hz, him⟩ := exists_zero_H_im_lt ht (min m 0)
+  have hmz := hm ⟨z, ⟨hz, (him.trans_le (min_le_right m 0)).ne⟩, rfl⟩
+  linarith [min_le_left m 0]
 
 /-- **Newman's conjecture (Λ ≥ 0)**: for `t < 0`, `H_t` has a nonreal zero. -/
-theorem newman_conjecture {t : ℝ} (ht : t < 0) : ¬ OnlyRealZeros (H t) := by
-  intro h
-  obtain ⟨ρ, hρ, hre⟩ := exists_zero_Ξ_off_line (κ := -t) (by linarith)
-  rw [Ξ_eq_zero_iff, neg_neg] at hρ
-  have := h _ hρ
-  rw [im_neg_I_mul] at this
-  exact hre (by linarith)
+theorem newman_conjecture {t : ℝ} (ht : t < 0) : ¬ OnlyRealZeros (H t) := fun h ↦ by
+  obtain ⟨z, hz, him⟩ := (newman_conjecture_infinite ht).nonempty
+  exact him (h z hz)
 
 end DBN
